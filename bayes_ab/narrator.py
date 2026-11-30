@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5-20251001",
-    "gemini": "gemini-3.1-pro-preview",
+    "gemini": "gemini-4-neon",
 }
 
 SYSTEM_PROMPT = """You are a senior data scientist who specialises in Bayesian A/B testing for product research.
@@ -97,11 +97,15 @@ class BayesNarrator:
 
     def _call_gemini(self, prompt: str) -> str:
         try:
-            import google.generativeai as genai
+            from google import genai
+            from google.genai import types
         except ImportError as exc:
             raise ImportError("pip install 'bayes-ab[gemini]'") from exc
-        if self.api_key:
-            genai.configure(api_key=self.api_key)
-        model = genai.GenerativeModel(model_name=self.model, system_instruction=SYSTEM_PROMPT)
-        response = model.generate_content(prompt, generation_config={"temperature": 0.3, "max_output_tokens": 300})
+        kwargs = {"api_key": self.api_key} if self.api_key else {}
+        client = genai.Client(**kwargs)
+        response = client.models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+        )
         return response.text or ""
